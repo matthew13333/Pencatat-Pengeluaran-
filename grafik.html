@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grafik - Catatan Keuangan</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Library Chart.js untuk membuat grafik interaktif -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- LAYAR KUNCI -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-icon">🔒</div>
+    <h1>Catatan Keuangan</h1>
+    <p>Masukkan password untuk membuka</p>
+    <input type="password" id="passwordInput" class="lock-input" placeholder="••••••" autocomplete="off" maxlength="12" />
+    <button class="lock-btn" id="unlockBtn">Buka</button>
+    <div class="lock-error" id="lockError"></div>
+  </div>
+
+  <!-- APLIKASI -->
+  <div class="app" id="app">
+    <div class="app-header">
+      <div>
+        <h1>Grafik & Analisis</h1>
+        <span id="tanggalHariIni"></span>
+      </div>
+      <button class="logout" id="logoutBtn">Keluar</button>
+    </div>
+
+    <nav class="nav-tabs">
+      <a href="index.html" class="nav-tab">Catat</a>
+      <a href="harian.html" class="nav-tab">Harian</a>
+      <a href="grafik.html" class="nav-tab active">Grafik</a>
+    </nav>
+
+    <div class="summary">
+      <div class="summary-card">
+        <div class="label">Total Masuk</div>
+        <div class="value income" id="sumMasuk">Rp0</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Total Keluar</div>
+        <div class="value expense" id="sumKeluar">Rp0</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Sisa Saldo</div>
+        <div class="value" id="sumSaldo">Rp0</div>
+      </div>
+    </div>
+
+    <div id="wadahGrafik">
+      <div class="chart-card">
+        <h2>Perkembangan Sisa Saldo</h2>
+        <canvas id="chartSaldo" height="140"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <h2>Pengeluaran per Kategori</h2>
+        <canvas id="chartKategori" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    function renderGrafik() {
+      updateKartuRingkasan();
+      const list = getTransaksi().slice().reverse(); // Urutkan dari tanggal terlama
+
+      if (list.length === 0) {
+        document.getElementById("wadahGrafik").innerHTML =
+          `<div class="empty">Belum ada data transaksi untuk ditampilkan dalam grafik. Tambahkan transaksi di halaman <strong>Catat</strong> dulu.</div>`;
+        return;
+      }
+
+      // 1. Data Grafik Saldo (Line Chart)
+      let saldoBerjalan = 0;
+      const labelsSaldo = [];
+      const dataSaldo = [];
+
+      list.forEach((item) => {
+        saldoBerjalan += Number(item.pemasukan || 0) - Number(item.pengeluaran || 0);
+        labelsSaldo.push(tanggalFormat(item.tanggal));
+        dataSaldo.push(saldoBerjalan);
+      });
+
+      new Chart(document.getElementById("chartSaldo"), {
+        type: "line",
+        data: {
+          labels: labelsSaldo,
+          datasets: [{
+            label: "Sisa Saldo (Rp)",
+            data: dataSaldo,
+            borderColor: "#2f5bea",
+            backgroundColor: "rgba(47, 91, 234, 0.12)",
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      // 2. Data Grafik Pengeluaran per Kategori (Doughnut Chart)
+      const perKategori = {};
+      list.forEach((item) => {
+        if (item.pengeluaran > 0) {
+          perKategori[item.kategori] = (perKategori[item.kategori] || 0) + Number(item.pengeluaran);
+        }
+      });
+
+      const katLabels = Object.keys(perKategori);
+      const katData = Object.values(perKategori);
+
+      if (katLabels.length > 0) {
+        new Chart(document.getElementById("chartKategori"), {
+          type: "doughnut",
+          data: {
+            labels: katLabels,
+            datasets: [{
+              data: katData,
+              backgroundColor: ["#2f5bea", "#0f8a5f", "#f59e0b", "#c2413a", "#8b5cf6", "#6b7280"]
+            }]
+          },
+          options: {
+            responsive: true
+          }
+        });
+      }
+    }
+
+    initAuth(renderGrafik);
+  </script>
+</body>
+</html>

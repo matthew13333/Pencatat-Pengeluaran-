@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harian - Catatan Keuangan</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- LAYAR KUNCI -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-icon">🔒</div>
+    <h1>Catatan Keuangan</h1>
+    <p>Masukkan password untuk membuka</p>
+    <input type="password" id="passwordInput" class="lock-input" placeholder="••••••" autocomplete="off" maxlength="12" />
+    <button class="lock-btn" id="unlockBtn">Buka</button>
+    <div class="lock-error" id="lockError"></div>
+  </div>
+
+  <!-- APLIKASI -->
+  <div class="app" id="app">
+    <div class="app-header">
+      <div>
+        <h1>Catatan Harian</h1>
+        <span id="tanggalHariIni"></span>
+      </div>
+      <button class="logout" id="logoutBtn">Keluar</button>
+    </div>
+
+    <nav class="nav-tabs">
+      <a href="index.html" class="nav-tab">Catat</a>
+      <a href="harian.html" class="nav-tab active">Harian</a>
+      <a href="grafik.html" class="nav-tab">Grafik</a>
+    </nav>
+
+    <div class="summary">
+      <div class="summary-card">
+        <div class="label">Total Masuk</div>
+        <div class="value income" id="sumMasuk">Rp0</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Total Keluar</div>
+        <div class="value expense" id="sumKeluar">Rp0</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Sisa Saldo</div>
+        <div class="value" id="sumSaldo">Rp0</div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div>
+        <label for="filterTanggal">Filter Tanggal</label>
+        <input type="date" id="filterTanggal" />
+      </div>
+      <div>
+        <label for="filterKategori">Filter Kategori</label>
+        <select id="filterKategori">
+          <option value="">Semua Kategori</option>
+          <option value="Makanan">Makanan</option>
+          <option value="Transportasi">Transportasi</option>
+          <option value="Belanja">Belanja</option>
+          <option value="Tagihan">Tagihan</option>
+          <option value="Uang Saku">Uang Saku</option>
+          <option value="Lainnya">Lainnya</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="daftarHarian"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    const daftarHarian = document.getElementById("daftarHarian");
+    const filterTanggal = document.getElementById("filterTanggal");
+    const filterKategori = document.getElementById("filterKategori");
+
+    function renderDaftar() {
+      updateKartuRingkasan();
+      let list = getTransaksi();
+
+      if (filterTanggal.value) {
+        list = list.filter((item) => item.tanggal === filterTanggal.value);
+      }
+      if (filterKategori.value) {
+        list = list.filter((item) => item.kategori === filterKategori.value);
+      }
+
+      if (list.length === 0) {
+        daftarHarian.innerHTML = `<div class="empty">Belum ada catatan transaksi yang sesuai filter.</div>`;
+        return;
+      }
+
+      daftarHarian.innerHTML = "";
+      list.forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "item-riwayat";
+
+        const nominal = item.pemasukan > 0
+          ? `<div class="item-amount income">+ ${rupiah(item.pemasukan)}</div>`
+          : `<div class="item-amount expense">- ${rupiah(item.pengeluaran)}</div>`;
+
+        div.innerHTML = `
+          <div>
+            <div class="item-title">${item.keterangan}</div>
+            <div class="item-meta">${tanggalFormat(item.tanggal)} · ${item.kategori}</div>
+          </div>
+          <div class="item-right">
+            ${nominal}
+            <button class="btn-del" onclick="hapusItem(${item.id})">Hapus</button>
+          </div>
+        `;
+        daftarHarian.appendChild(div);
+      });
+    }
+
+    function hapusItem(id) {
+      if (confirm("Hapus catatan ini dari daftar web?")) {
+        hapusTransaksiLokal(id);
+        renderDaftar();
+      }
+    }
+
+    filterTanggal.addEventListener("change", renderDaftar);
+    filterKategori.addEventListener("change", renderDaftar);
+
+    initAuth(renderDaftar);
+  </script>
+</body>
+</html>

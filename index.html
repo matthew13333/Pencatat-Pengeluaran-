@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catat - Catatan Keuangan</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- LAYAR KUNCI -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-icon">🔒</div>
+    <h1>Catatan Keuangan</h1>
+    <p>Masukkan password untuk membuka</p>
+    <input type="password" id="passwordInput" class="lock-input" placeholder="••••••" autocomplete="off" maxlength="12" />
+    <button class="lock-btn" id="unlockBtn">Buka</button>
+    <div class="lock-error" id="lockError"></div>
+  </div>
+
+  <!-- APLIKASI -->
+  <div class="app" id="app">
+    <div class="app-header">
+      <div>
+        <h1>Catatan Keuangan</h1>
+        <span id="tanggalHariIni"></span>
+      </div>
+      <button class="logout" id="logoutBtn">Keluar</button>
+    </div>
+
+    <nav class="nav-tabs">
+      <a href="index.html" class="nav-tab active">Catat</a>
+      <a href="harian.html" class="nav-tab">Harian</a>
+      <a href="grafik.html" class="nav-tab">Grafik</a>
+    </nav>
+
+    <div class="summary">
+      <div class="summary-card">
+        <div class="label">Total Masuk</div>
+        <div class="value income" id="sumMasuk">Rp0</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Total Keluar</div>
+        <div class="value expense" id="sumKeluar">Rp0</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Sisa Saldo</div>
+        <div class="value" id="sumSaldo">Rp0</div>
+      </div>
+    </div>
+
+    <!-- FITUR FOTO STRUK -->
+    <div class="struk-box">
+      <p><strong>Foto Struk Otomatis</strong><br>Ambil foto dari kamera HP atau pilih gambar struk</p>
+      <label class="btn-outline" for="fotoStruk">📷 Pilih / Foto Struk</label>
+      <input type="file" id="fotoStruk" accept="image/*" capture="environment" style="display:none;" />
+      <img id="previewStruk" class="preview-img" alt="Pratinjau Struk" />
+      <div id="infoStruk" style="font-size:0.8rem; color:#4b5563; margin-top:8px;"></div>
+    </div>
+
+    <form id="formTransaksi">
+      <div class="field">
+        <label for="tanggal">Tanggal</label>
+        <input type="date" id="tanggal" name="tanggal" required />
+      </div>
+
+      <div class="field">
+        <label for="keterangan">Keterangan / Nama Toko</label>
+        <input type="text" id="keterangan" name="keterangan" placeholder="Contoh: Makan siang / Indomaret" required />
+      </div>
+
+      <div class="field">
+        <label for="kategori">Kategori</label>
+        <select id="kategori" name="kategori">
+          <option value="Makanan">Makanan</option>
+          <option value="Transportasi">Transportasi</option>
+          <option value="Belanja">Belanja</option>
+          <option value="Tagihan">Tagihan</option>
+          <option value="Uang Saku">Uang Saku</option>
+          <option value="Lainnya">Lainnya</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="pemasukan">Pemasukan (Rp)</label>
+          <input type="number" id="pemasukan" name="pemasukan" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label for="pengeluaran">Pengeluaran (Rp)</label>
+          <input type="number" id="pengeluaran" name="pengeluaran" min="0" value="0" />
+        </div>
+      </div>
+
+      <button type="submit" id="btnSimpan" class="btn-primary">Simpan Transaksi</button>
+    </form>
+
+    <div id="status"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    initAuth(() => {
+      document.getElementById("tanggal").valueAsDate = new Date();
+      updateKartuRingkasan();
+    });
+
+    // Pratinjau foto struk
+    const fotoInput = document.getElementById("fotoStruk");
+    const previewStruk = document.getElementById("previewStruk");
+    const infoStruk = document.getElementById("infoStruk");
+
+    fotoInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        previewStruk.src = ev.target.result;
+        previewStruk.style.display = "inline-block";
+        infoStruk.textContent = "Foto siap! (Pembacaan AI/OCR akan dihubungkan di tahap berikutnya). Silakan isi rincian di bawah.";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Submit form
+    const form = document.getElementById("formTransaksi");
+    const btnSimpan = document.getElementById("btnSimpan");
+    const statusEl = document.getElementById("status");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const data = {
+        tanggal: document.getElementById("tanggal").value,
+        keterangan: document.getElementById("keterangan").value.trim(),
+        kategori: document.getElementById("kategori").value,
+        pemasukan: Number(document.getElementById("pemasukan").value || 0),
+        pengeluaran: Number(document.getElementById("pengeluaran").value || 0)
+      };
+
+      if (data.pemasukan === 0 && data.pengeluaran === 0) {
+        statusEl.textContent = "Isi minimal salah satu: pemasukan atau pengeluaran.";
+        statusEl.className = "err";
+        return;
+      }
+
+      btnSimpan.disabled = true;
+      statusEl.textContent = "Menyimpan...";
+      statusEl.className = "";
+
+      // Selalu simpan ke memori browser agar langsung tampil di halaman Harian & Grafik
+      simpanTransaksiLokal(data);
+      updateKartuRingkasan();
+
+      // Kirim ke Google Sheets jika URL sudah diisi
+      if (SCRIPT_URL && SCRIPT_URL !== "TEMPEL_WEB_APP_URL_DI_SINI") {
+        try {
+          await fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+          });
+          statusEl.textContent = "Tersimpan di web & terkirim ke Google Sheets!";
+          statusEl.className = "ok";
+        } catch {
+          statusEl.textContent = "Tersimpan di web, tapi gagal kirim ke Google Sheets.";
+          statusEl.className = "err";
+        }
+      } else {
+        statusEl.textContent = "Tersimpan di aplikasi web! Cek halaman Harian & Grafik.";
+        statusEl.className = "ok";
+      }
+
+      form.reset();
+      document.getElementById("tanggal").valueAsDate = new Date();
+      document.getElementById("pemasukan").value = 0;
+      document.getElementById("pengeluaran").value = 0;
+      previewStruk.style.display = "none";
+      infoStruk.textContent = "";
+      btnSimpan.disabled = false;
+    });
+  </script>
+</body>
+</html>
